@@ -68,7 +68,7 @@ footer{max-width:900px;margin:0 auto;padding:16px 0 22px;border-top:1px solid #1
 <body>
 <header class="topbar wrap">
 <a class="brand" href="/" aria-label="TCSites home"><span class="brand-mark">S</span><span>TCSites</span></a>
-<nav class="nav"><a class="ghost" href="#features">Features</a><a href="/editor" style="display:inline-block;border:1px solid #eee;border-radius:4px;padding:9px 13px;background:#eee;color:#111;font-weight:600;font-size:12px">Open editor ↗</a></nav>
+<nav class="nav"><a class="ghost" href="#features">Features</a><a href="/#editer" style="display:inline-block;border:1px solid #eee;border-radius:4px;padding:9px 13px;background:#eee;color:#111;font-weight:600;font-size:12px">Open editor ↗</a></nav>
 </header>
 <main id="homeView">
 <section class="hero wrap">
@@ -90,19 +90,44 @@ const $=id=>document.getElementById(id);
 const STORAGE_KEY='tcsites.drafts.v1';
 let sites=readSites(),activeId=null,toastTimer;
 function readSites(){try{const v=JSON.parse(localStorage.getItem(STORAGE_KEY)||'[]');return Array.isArray(v)?v:[]}catch{return []}}
-function persist(){try{localStorage.setItem(STORAGE_KEY,JSON.stringify(sites));return true}catch{return false}}
+function persist(nextSites=sites){try{localStorage.setItem(STORAGE_KEY,JSON.stringify(nextSites));sites=nextSites;return true}catch{return false}}
 function notify(message){const t=$('toast');t.textContent=message;t.classList.remove('hidden');clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.classList.add('hidden'),2800)}
 function slugify(s){return s.toLowerCase().trim().replace(/[^a-z0-9-]+/g,'-').replace(/-+/g,'-').replace(/^-|-$/g,'').slice(0,40)}
 function escapeHTML(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
-function defaults(){return{id:'site-'+Date.now().toString(36),name:'My site',slug:'my-site',title:'Welcome to my site',description:'This is my corner of the internet. Add your own words and make it yours.',button:'Get in touch',color:'#526ff5',updated:new Date().toISOString()}}
+function availableSlug(base, drafts){
+  const taken=new Set(drafts.map(draft=>draft.slug));
+  let slug=base;
+  for(let suffix=1;taken.has(slug);suffix++){
+    const ending='-'+suffix;
+    slug=base.slice(0,40-ending.length).replace(/-+$/,'')+ending;
+  }
+  return slug;
+}
+function defaults(){return{id:crypto.randomUUID(),name:'My site',slug:'my-site',title:'Welcome to my site',description:'This is my corner of the internet. Add your own words and make it yours.',button:'Get in touch',color:'#526ff5',updated:new Date().toISOString()}}
 function makeSiteHTML(s){const title=escapeHTML(s.title||s.name||'My site'),desc=escapeHTML(s.description||''),name=escapeHTML(s.name||'My site'),btn=escapeHTML(s.button||'Learn more'),color=/^#[0-9a-f]{6}$/i.test(s.color)?s.color:'#526ff5';return '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+title+'</title><style>*{box-sizing:border-box}body{margin:0;font:16px/1.7 system-ui,-apple-system,Segoe UI,sans-serif;color:#172033;background:#f5f7fb}.nav{height:70px;padding:0 max(24px,calc((100% - 1000px)/2));display:flex;align-items:center;border-bottom:1px solid #e5e9f2;background:white;font-weight:800}.hero{max-width:1000px;margin:auto;padding:100px 24px 120px}.tag{font-size:12px;letter-spacing:1.6px;text-transform:uppercase;color:'+color+';font-weight:800}.hero h1{font-size:clamp(42px,7vw,76px);line-height:1.04;letter-spacing:-3px;max-width:760px;margin:18px 0}.hero p{font-size:18px;color:#667085;max-width:650px;white-space:pre-wrap}.button{display:inline-block;background:'+color+';color:white;text-decoration:none;font-weight:750;border-radius:9px;padding:12px 18px;margin-top:20px}.foot{padding:24px;text-align:center;color:#8490a5;border-top:1px solid #e5e9f2;font-size:12px}@media(max-width:500px){.hero{padding-top:65px}.hero h1{letter-spacing:-1.5px}}</style></head><body><header class="nav">'+name+'</header><main class="hero"><div class="tag">A site of my own</div><h1>'+title+'</h1><p>'+desc+'</p><a class="button" href="mailto:hello@example.com">'+btn+'</a></main><footer class="foot">Made with TCSites · Theegget Creations</footer></body></html>'}
 function updatePreview(){const s=readForm();$('sitePreview').srcdoc=makeSiteHTML(s);$('editorHeading').textContent=s.name||'Site editor';$('slugHint').textContent=s.slug||'your-site'}
-function readForm(){return{id:activeId||'site-'+Date.now().toString(36),name:$('siteName').value.trim()||'My site',slug:slugify($('siteSlug').value)||'my-site',title:$('siteTitle').value.trim()||'Welcome to my site',description:$('siteDescription').value,button:$('siteButton').value.trim()||'Learn more',color:$('siteColor').value}}
+function readForm(){return{id:activeId||crypto.randomUUID(),name:$('siteName').value.trim()||'My site',slug:slugify($('siteSlug').value)||'my-site',title:$('siteTitle').value.trim()||'Welcome to my site',description:$('siteDescription').value,button:$('siteButton').value.trim()||'Learn more',color:$('siteColor').value}}
 function fillForm(s){activeId=s.id;$('siteName').value=s.name;$('siteSlug').value=s.slug;$('siteTitle').value=s.title;$('siteDescription').value=s.description;$('siteButton').value=s.button;$('siteColor').value=s.color||'#526ff5';updatePreview()}
-function showEditor(s){if(!s){s=defaults();sites.unshift(s);activeId=s.id;persist()}fillForm(s);$('homeView').classList.add('hidden');$('editorView').classList.remove('hidden');history.pushState({editor:true},'','#editer');window.scrollTo(0,0)}
+function showEditor(s){if(!s){const drafts=readSites();s=defaults();s.slug=availableSlug(s.slug,drafts);if(!persist([s,...drafts]))notify('Could not save the new draft. You can still edit it or download a backup.')}fillForm(s);$('homeView').classList.add('hidden');$('editorView').classList.remove('hidden');history.pushState({editor:true},'','#editer');window.scrollTo(0,0)}
 function showHome(){ $('editorView').classList.add('hidden');$('homeView').classList.remove('hidden');if(location.hash==='#editer')history.replaceState({},' ',location.pathname);renderSites();window.scrollTo(0,0)}
-function renderSites(){const root=$('siteList');root.innerHTML='';if(!sites.length){root.innerHTML='<div class="empty">No sites yet. Create your first site to get started.</div>';return}sites.forEach(s=>{const row=document.createElement('div');row.className='site-row';const info=document.createElement('div');const strong=document.createElement('strong');strong.textContent=s.name;const small=document.createElement('small');small.textContent='sites.theegget.com/'+s.slug;info.append(strong,small);const actions=document.createElement('div');actions.style.cssText='display:flex;gap:7px;flex-wrap:wrap';const edit=document.createElement('button');edit.className='small primary';edit.textContent='Edit';edit.onclick=()=>showEditor(s);const preview=document.createElement('button');preview.className='small';preview.textContent='Preview';preview.onclick=()=>{const w=window.open('','_blank');if(w){w.document.open();w.document.write(makeSiteHTML(s));w.document.close()}else notify('Allow pop-ups to preview in a new tab.')};const del=document.createElement('button');del.className='small ghost';del.textContent='Delete';del.onclick=()=>{if(confirm('Delete draft “'+s.name+'” from this browser?')){sites=sites.filter(x=>x.id!==s.id);persist();renderSites();notify('Draft deleted.')}};actions.append(edit,preview,del);row.append(info,actions);root.append(row)})}
-function save(){const s=readForm();const collision=sites.find(x=>x.slug===s.slug&&x.id!==s.id);if(collision){notify('That site address is already used by another draft.');return}const i=sites.findIndex(x=>x.id===s.id);s.updated=new Date().toISOString();if(i>=0)sites[i]=s;else sites.unshift(s);activeId=s.id;if(persist()){notify('Draft saved on this device.')}else notify('Could not save: browser storage may be full.');renderSites();fillForm(s)}
+function renderSites(){const root=$('siteList');root.innerHTML='';if(!sites.length){root.innerHTML='<div class="empty">No sites yet. Create your first site to get started.</div>';return}sites.forEach(s=>{const row=document.createElement('div');row.className='site-row';const info=document.createElement('div');const strong=document.createElement('strong');strong.textContent=s.name;const small=document.createElement('small');small.textContent='sites.theegget.com/'+s.slug;info.append(strong,small);const actions=document.createElement('div');actions.style.cssText='display:flex;gap:7px;flex-wrap:wrap';const edit=document.createElement('button');edit.className='small primary';edit.textContent='Edit';edit.onclick=()=>showEditor(s);const preview=document.createElement('button');preview.className='small';preview.textContent='Preview';preview.onclick=()=>{const w=window.open('','_blank');if(w){w.document.open();w.document.write(makeSiteHTML(s));w.document.close()}else notify('Allow pop-ups to preview in a new tab.')};const del=document.createElement('button');del.className='small ghost';del.textContent='Delete';del.onclick=()=>{if(confirm('Delete draft “'+s.name+'” from this browser?')){if(!persist(readSites().filter(x=>x.id!==s.id))){notify('Could not delete the draft from browser storage.');return}renderSites();notify('Draft deleted.')}};actions.append(edit,preview,del);row.append(info,actions);root.append(row)})}
+function save(){
+  const site=readForm(),drafts=readSites();
+  if(drafts.some(draft=>draft.slug===site.slug&&draft.id!==site.id)){
+    notify('That site address is already used by another draft.');
+    return;
+  }
+  site.updated=new Date().toISOString();
+  const next=drafts.some(draft=>draft.id===site.id)
+    ? drafts.map(draft=>draft.id===site.id?site:draft)
+    : [site,...drafts];
+  if(!persist(next)){
+    notify('Could not save because browser storage is unavailable or full.');
+    return;
+  }
+  notify('Draft saved on this device.');
+  renderSites();
+}
 function exportHTML(){const s=readForm();const blob=new Blob([makeSiteHTML(s)],{type:'text/html;charset=utf-8'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=(s.slug||'my-site')+'.html';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);notify('HTML export downloaded.')}
 $('createHero').addEventListener('click',()=>showEditor());$('createAnother').addEventListener('click',()=>showEditor());$('backHome').addEventListener('click',showHome);$('saveSite').addEventListener('click',save);$('exportSite').addEventListener('click',exportHTML);
 ['siteName','siteSlug','siteTitle','siteDescription','siteButton','siteColor'].forEach(id=>$(id).addEventListener('input',()=>{if(id==='siteName'&&!activeId)$('siteSlug').value=slugify($('siteName').value);updatePreview()}));
@@ -112,15 +137,57 @@ const componentKey='tcsites.components.v1';
 function components(){try{const v=JSON.parse(localStorage.getItem(componentKey)||'[]');return Array.isArray(v)?v:[]}catch{return []}}
 function renderComponents(){const select=$('componentList');select.replaceChildren(new Option('Choose saved hero',''));components().forEach(c=>select.add(new Option(c.name,c.id)))}
 function fields(s){return {title:String(s.title||'').slice(0,100),description:String(s.description||'').slice(0,1200),button:String(s.button||'').slice(0,40),color:/^#[0-9a-f]{6}$/i.test(s.color)?s.color:'#526ff5'}}
-$('backupSite').onclick=()=>{const s=readForm();const url=URL.createObjectURL(new Blob([JSON.stringify({version:1,site:s},null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download=s.slug+'.tcsites.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)};
+function restoreBackup(data){
+  const site=data?.site;
+  if(data?.version!==1||!site||Array.isArray(site)||
+    ['name','slug','title','description','button','color'].some(key=>typeof site[key]!=='string')){
+    throw new Error('Choose a valid TCSites backup file.');
+  }
+  const drafts=readSites();
+  const restored={
+    ...defaults(),
+    ...fields(site),
+    name:site.name.trim().slice(0,48)||'My site',
+    slug:availableSlug(slugify(site.slug)||'my-site',drafts)
+  };
+  if(!persist([restored,...drafts]))throw new Error('Could not restore because browser storage is unavailable or full.');
+  return restored;
+}
+
+$('backupSite').onclick=()=>{
+  const site=readForm();
+  const url=URL.createObjectURL(new Blob([JSON.stringify({version:1,site},null,2)],{type:'application/json'}));
+  const link=document.createElement('a');
+  link.href=url;
+  link.download=site.slug+'.tcsites.json';
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),1000);
+  notify('Editable backup downloaded.');
+};
 $('restoreSite').onclick=()=>$('backupFile').click();
-$('backupFile').onchange=async e=>{try{const file=e.target.files[0];if(!file)return;if(file.size>100000)throw Error('Backup too large');const data=JSON.parse(await file.text());if(data.version!==1||!data.site||typeof data.site.name!=='string')throw Error('Invalid backup');const base=slugify(String(data.site.slug||'site')).slice(0,28)||'site';let slug=base,n=1;while(sites.some(s=>s.slug===slug))slug=base+'-'+n++;const s={...defaults(),...fields(data.site),id:crypto.randomUUID(),name:data.site.name.slice(0,48),slug};const old=sites;sites=[s,...sites];if(!persist()){sites=old;throw Error('Storage full')}showEditor(s);notify('Backup imported as a new copy.')}catch(err){notify(err.message)}finally{e.target.value=''}};
-$('saveComponent').onclick=()=>{const name=prompt('Name this reusable hero component');if(!name?.trim())return;try{localStorage.setItem(componentKey,JSON.stringify([...components(),{id:crypto.randomUUID(),name:name.trim().slice(0,80),...fields(readForm())}]));renderComponents();notify('Component saved.')}catch{notify('Could not save component.')}};
-$('applyComponent').onclick=()=>{const c=components().find(c=>c.id===$('componentList').value);if(c){fillForm({...readForm(),...fields(c)});notify('Component applied to draft.')}};
-$('deleteComponent').onclick=()=>{const id=$('componentList').value;if(!id)return;try{localStorage.setItem(componentKey,JSON.stringify(components().filter(c=>c.id!==id)));renderComponents()}catch{notify('Could not delete component.')}};
+$('backupFile').onchange=async event=>{
+  try{
+    const file=event.target.files[0];
+    if(!file)return;
+    if(file.size>100000)throw new Error('The backup must be 100 KB or smaller.');
+    let data;
+    try{data=JSON.parse(await file.text())}catch{throw new Error('Choose a valid TCSites backup file.')}
+    showEditor(restoreBackup(data));
+    notify('Backup imported as a new copy.');
+  }catch(error){
+    notify(error.message);
+  }finally{
+    event.target.value='';
+  }
+};
+$('saveComponent').onclick=()=>{const name=prompt('Name this reusable hero component');if(!name?.trim())return;try{localStorage.setItem(componentKey,JSON.stringify([...components(),{id:crypto.randomUUID(),name:name.trim().slice(0,80),...fields(readForm())}]));renderComponents();$('componentList').value=components().at(-1).id;notify('Component saved.')}catch{notify('Could not save component.')}};
+$('applyComponent').onclick=()=>{const c=components().find(c=>c.id===$('componentList').value);if(c){fillForm({...readForm(),...fields(c)});notify('Component applied. Save the draft to keep it.')}};
+$('deleteComponent').onclick=()=>{const id=$('componentList').value;if(!id)return;try{localStorage.setItem(componentKey,JSON.stringify(components().filter(c=>c.id!==id)));renderComponents();notify('Component deleted.')}catch{notify('Could not delete component.')}};
 renderComponents();
 renderSites();
-const currentPath=location.pathname.replace(/\\/+$/,'').toLowerCase();if(currentPath==='/editer'||currentPath==='/editor'||location.hash==='#editer'||location.hash==='#editor'||['/editer','/editor'].includes(new URLSearchParams(location.search).get('route'))){showEditor(sites[0]||undefined)}
+const currentPath=location.pathname.replace(/\/+$/,'').toLowerCase();if(currentPath==='/editer'||currentPath==='/editor'||location.hash==='#editer'||location.hash==='#editor'||['/editer','/editor'].includes(new URLSearchParams(location.search).get('route'))){showEditor(sites[0]||undefined)}
 })();
 </script>
 </body>
